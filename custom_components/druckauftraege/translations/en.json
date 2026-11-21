@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Print jobs",
+        "description": "Manage 3D printer jobs and calculate electricity and material costs. No input needed."
+      }
+    },
+    "abort": { "single_instance_allowed": "Print jobs is already set up." }
+  }
+}

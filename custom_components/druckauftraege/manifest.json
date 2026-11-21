@@ -1,0 +1,13 @@
+{
+  "domain": "druckauftraege",
+  "name": "Druckaufträge",
+  "codeowners": ["@domiundergroun"],
+  "config_flow": true,
+  "dependencies": ["http", "frontend", "panel_custom"],
+  "documentation": "https://github.com/domiundergroun/3D-Drucker",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/domiundergroun/3D-Drucker/issues",
+  "single_config_entry": true,
+  "version": "0.13.0"
+}

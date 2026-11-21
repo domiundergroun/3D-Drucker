@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Druckaufträge",
+        "description": "Aufträge für den 3D-Drucker verwalten und Strom- und Materialkosten berechnen. Es sind keine Eingaben nötig."
+      }
+    },
+    "abort": { "single_instance_allowed": "Druckaufträge ist bereits eingerichtet." }
+  }
+}
