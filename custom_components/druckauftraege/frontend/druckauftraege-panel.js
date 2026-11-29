@@ -277,6 +277,11 @@ input[type=color].inp { padding: 3px; height: 44px; cursor: pointer }
 .pbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
 .ptabs { flex-wrap: wrap }
 .clrow { display: flex; gap: 8px }
+.readybtn { flex: none; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface2); color: var(--muted); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer }
+.readybtn .i { width: 18px; height: 18px; opacity: .35 }
+.readybtn[aria-pressed="true"] { background: #1f9d55; border-color: #1f9d55; color: #fff }
+.readybtn[aria-pressed="true"] .i { opacity: 1; stroke: #fff }
+.chip.ok { background: rgba(31, 157, 85, .16); color: #1f9d55; border-color: transparent }
 .eurbtn { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface2); position: relative; font: 700 22px var(--font-head); color: #d4a017; cursor: pointer; padding: 0 }
 .eurbtn[aria-pressed="true"] { background: rgba(212, 160, 23, .16); border-color: #d4a017 }
 .eurbtn[aria-pressed="false"] { color: var(--muted) }
@@ -351,10 +356,12 @@ function init(root, api, host) {
     if (cur && list.indexOf(cur) < 0) list.push(cur);
     return list.map(function (p) { return '<option value="' + esc(p) + '"' + (p === (cur || '') ? ' selected' : '') + '>' + (p || '– keine –') + '</option>' }).join('');
   }
+  var ICON_OK = '<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   function links(o) {
     var u = webUrl(o.link), h = '';
     if (u) h += '<a class="chip" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" title="' + esc(u) + '">' + ICON_LINK + 'Link</a>';
     if ((o.path || '').trim()) h += '<button type="button" class="chip" data-copy="' + esc(o.path) + '" title="' + esc(o.path) + ' (Klick kopiert den Pfad)">' + ICON_PATH + 'Pfad</button>';
+    if (o.ready && o.status === 'offen') h += '<span class="chip ok" title="Druckdatei ist fertig bearbeitet">' + ICON_OK + 'Druckbereit</span>';
     return h ? '<div class="chips">' + h + '</div>' : '';
   }
   function copyText(txt, msg) {
@@ -447,8 +454,8 @@ function init(root, api, host) {
   function plateTag(o) { var ps = platesOf(o); return ps.length > 1 ? 'Platte ' + (ps.indexOf(o) + 1) + '/' + ps.length : '' }
   function groups() { var m = {}, out = []; orders.forEach(function (o) { var g = gid(o); if (!m[g]) { m[g] = []; out.push(m[g]) } m[g].push(o) }); out.forEach(function (a) { a.sort(function (x, y) { return x.id - y.id }) }); return out }
   function serPlate(p) { return { id: p.id, plate: p.plate || '', dur: p.dur, mat: p.mat, color: colorList(p).map(function (c) { return c.n }).join(', ') || 'weiß', colors: colorList(p), grams: p.grams, status: p.status, start: p.start ? fmt(p.start) : null } }
-  function projectPayload(ps, fn) { var o = ps[0]; return { group: gid(o), bill: o.bill !== false, name: o.name, client: o.client, link: o.link, path: o.path || '', notes: o.notes || '', plates: ps.map(function (p) { return serPlate(fn ? fn(p) : p) }) } }
-  function ser(o) { return { id: o.id, name: o.name, client: o.client, link: o.link, path: o.path || '', plate: o.plate || '', notes: o.notes || '', group: o.group || undefined, bill: o.bill !== false, dur: o.dur, mat: o.mat, color: colorList(o).map(function (c) { return c.n }).join(', ') || 'weiß', colors: colorList(o), grams: o.grams, status: o.status, start: o.start ? fmt(o.start) : null } }
+  function projectPayload(ps, fn) { var o = ps[0]; return { group: gid(o), bill: o.bill !== false, ready: !!o.ready, name: o.name, client: o.client, link: o.link, path: o.path || '', notes: o.notes || '', plates: ps.map(function (p) { return serPlate(fn ? fn(p) : p) }) } }
+  function ser(o) { return { id: o.id, name: o.name, client: o.client, link: o.link, path: o.path || '', plate: o.plate || '', notes: o.notes || '', group: o.group || undefined, bill: o.bill !== false, ready: !!o.ready, dur: o.dur, mat: o.mat, color: colorList(o).map(function (c) { return c.n }).join(', ') || 'weiß', colors: colorList(o), grams: o.grams, status: o.status, start: o.start ? fmt(o.start) : null } }
   function apply(res) {
     orders = res.orders.map(function (o) { return Object.assign({}, o, { start: o.start ? new Date(o.start) : null }) });
     settings = res.settings; if (res.backup) backupCfg = res.backup; if (res.inventory) inventory = res.inventory; if (res.catalog) { catalog = res.catalog; rebuildCatalog() } loaded = true; render();
@@ -506,13 +513,13 @@ function init(root, api, host) {
 
   function viewList() {
     var cur = orders.filter(function (o) { return o.status === 'offen' });
-    var list = filter === 'now' ? cur : orders;
+    var list = filter === 'now' ? cur : filter === 'ready' ? cur.filter(function (o) { return o.ready }) : orders;
     list = sorted(list);
     var run = cur.filter(function (o) { return o.start && o.start <= NOW && end(o) > NOW })[0];
     var next = sorted(cur).filter(function (o) { return o.start && o.start > NOW })[0];
-    var h = '<div class="head"><div><h2>' + (filter === 'now' ? 'Aktuelle Aufträge' : 'Alle Aufträge') + '</h2><p>' +
+    var h = '<div class="head"><div><h2>' + (filter === 'now' ? 'Aktuelle Aufträge' : filter === 'ready' ? 'Druckbereite Aufträge' : 'Alle Aufträge') + '</h2><p>' +
       cur.length + ' offen · ' + cur.filter(function (o) { return !o.start }).length + ' ohne Starttermin' + (next ? ' · nächster Druck ' + dayLong(next.start) + ', ' + clock(next.start) + ' Uhr' : '') + '</p></div>' +
-      '<div class="seg" role="group" aria-label="Filter"><button data-f="now" aria-pressed="' + (filter === 'now') + '">Aktuell</button><button data-f="all" aria-pressed="' + (filter === 'all') + '">Alle</button></div></div>';
+      '<div class="seg" role="group" aria-label="Filter"><button data-f="now" aria-pressed="' + (filter === 'now') + '">Aktuell</button><button data-f="ready" aria-pressed="' + (filter === 'ready') + '">Druckbereit</button><button data-f="all" aria-pressed="' + (filter === 'all') + '">Alle</button></div></div>';
     if (run && filter === 'now') {
       var pct = Math.round((NOW - run.start) / (run.dur * 60000) * 100), left = Math.round((end(run) - NOW) / 60000);
       h += '<div class="live"><div class="ring"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v5H6zM4 8h16v6H4zM8 14v4l4 3 4-3v-4"/></svg></div>' +
@@ -521,9 +528,9 @@ function init(root, api, host) {
         '<div class="pct num">' + pct + ' %<small>noch ' + hhmm(left) + ' h</small></div></div>';
     }
     h += '<div class="list">';
-    if (!list.length) h += '<div class="empty">Keine offenen Aufträge. Mit dem Plus oben links legst du einen neuen an.</div>';
+    if (!list.length) h += '<div class="empty">' + (filter === 'ready' ? 'Keine druckbereiten Aufträge. Im Auftrag „Druckbereit“ anklicken, sobald die Datei fertig bearbeitet ist.' : 'Keine offenen Aufträge. Mit dem Plus oben links legst du einen neuen an.') + '</div>';
     var items;
-    if (filter === 'now') items = list.map(function (o) { return { o: o, ps: [o], title: o.name + (plateTag(o) ? ' · ' + plateTag(o) : '') } });
+    if (filter !== 'all') items = list.map(function (o) { return { o: o, ps: [o], title: o.name + (plateTag(o) ? ' · ' + plateTag(o) : '') } });
     else {
       items = groups().map(function (ps) {
         var o = ps[0], starts = ps.filter(function (p) { return p.start }).map(function (p) { return p.start.getTime() }), ends = ps.filter(function (p) { return p.start }).map(function (p) { return end(p).getTime() });
@@ -545,7 +552,7 @@ function init(root, api, host) {
         fact('Starttag', has ? day(multi ? it.first : st0) : 'offen') + fact('Start', clock(multi ? it.first : st0)) + fact('Ende', clock(e)) +
         '<div class="fact">' + pill(multi ? stat : o.status) + '</div><div class="fact cost num">' + eur(sum) + '</div></div></div></div>';
     });
-    h += '</div><p class="hint">Sortiert nach Startzeit. Unter „Aktuell“ steht jede offene Platte einzeln, unter „Alle“ jeder Auftrag einmal mit Gesamtsumme. Klick zum Bearbeiten.</p>';
+    h += '</div><p class="hint">Sortiert nach Startzeit. Unter „Aktuell“ und „Druckbereit“ steht jede offene Platte einzeln, unter „Alle“ jeder Auftrag einmal mit Gesamtsumme. Klick zum Bearbeiten.</p>';
     return h;
   }
 
@@ -1003,13 +1010,13 @@ function init(root, api, host) {
     var o = first || { name: '', client: '', link: '', path: '', notes: '' };
     var blank = function (like) { return { id: undefined, plate: '', dur: like ? 0 : 120, grams: like ? 0 : 50, mat: like ? like.mat : mats()[0], colors: [], status: 'offen', was: null, start: null } };
     var P = ps.length ? ps.map(function (p) { return { id: p.id, plate: p.plate || '', dur: p.dur, grams: p.grams, mat: p.mat, colors: colorList(p).map(function (c) { return Object.assign({}, c) }), status: p.status === 'pay' ? 'done' : p.status, was: p.status, start: p.start } }) : [blank(null)];
-    var bill = first ? first.bill !== false : true, origBill = bill;
+    var bill = first ? first.bill !== false : true, origBill = bill, ready = first ? !!first.ready : false;
     var cur = first ? Math.max(0, ps.indexOf(first)) : 0;
     var h = '<div class="scrim" id="scrim"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><header><h3 id="dt">' + (id ? 'Auftrag bearbeiten' : 'Neuer Auftrag') + '</h3><button class="x" id="dlg-x" aria-label="Schließen"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>' +
       '<form id="ed" novalidate><div class="field"><label for="f-name">Auftrag</label><input class="inp" id="f-name" value="' + esc(o.name) + '" placeholder="z. B. Stiftebox groß" required></div>' +
       '<div class="field"><label for="f-client">Auftraggeber</label><div class="clrow"><input class="inp" id="f-client" value="' + esc(o.client) + '" placeholder="Name" required><button type="button" class="eurbtn" id="f-bill" aria-pressed="' + bill + '" title="Wird abgerechnet" aria-label="Wird abgerechnet"><span>€</span></button></div></div>' +
       '<div class="field full"><label for="f-link">Link zum Objekt</label><input class="inp" id="f-link" type="url" value="' + esc(o.link) + '" placeholder="https://www.printables.com/…"></div>' +
-      '<div class="field full"><label for="f-path">Pfad zur Datei</label><input class="inp" id="f-path" value="' + esc(o.path || '') + '" placeholder="W:\\Aufträge\\Objekt1.3mf" autocomplete="off"></div>' +
+      '<div class="field full"><label for="f-path">Pfad zur Datei</label><div class="clrow"><input class="inp" id="f-path" value="' + esc(o.path || '') + '" placeholder="W:\\Aufträge\\Objekt1.3mf" autocomplete="off"><button type="button" class="readybtn" id="f-ready" aria-pressed="' + ready + '" title="Druckdatei ist fertig bearbeitet"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Druckbereit</button></div></div>' +
       '<div class="field full"><label>Druckplatten</label><div class="pbar" id="pbar"></div></div>' +
       '<div class="full row3" style="grid-template-columns:1fr 1fr"><div class="field"><label for="f-dur">Dauer</label><div class="unit"><input class="inp num" id="f-dur" inputmode="numeric" placeholder="05:41"><i>Std:Min</i></div></div>' +
       '<div class="field"><label for="f-g">Materialmenge</label><div class="unit"><input class="inp num" id="f-g" inputmode="decimal"><i>Gramm</i></div></div>' +
@@ -1130,6 +1137,7 @@ function init(root, api, host) {
       if (ev.target.closest('#f-coloradd')) addOwn();
       if (ev.target.closest('#f-ownbtn')) { var ow = $('#f-own'); ow.hidden = !ow.hidden; $('#f-ownbtn').setAttribute('aria-expanded', String(!ow.hidden)); if (!ow.hidden) $('#f-color').focus() }
       var bl = ev.target.closest('#f-bill'); if (bl) { bill = !bill; bl.setAttribute('aria-pressed', String(bill)); bl.title = bill ? 'Wird abgerechnet' : 'Wird nicht abgerechnet'; toast(bill ? 'Wird abgerechnet: Fertige Platten kommen in „Offene Zahlungen“' : 'Wird nicht abgerechnet') }
+      var rb = ev.target.closest('#f-ready'); if (rb) { ready = !ready; rb.setAttribute('aria-pressed', String(ready)) }
       var pi = ev.target.closest('[data-pi]'); if (pi && +pi.dataset.pi !== cur) { storePlate(); loadPlate(+pi.dataset.pi) }
       if (ev.target.closest('#p-add')) { storePlate(); P.push(blank(P[cur])); loadPlate(P.length - 1) }
       if (ev.target.closest('#p-del') && P.length > 1) { P.splice(cur, 1); loadPlate(Math.min(cur, P.length - 1)) }
@@ -1152,7 +1160,7 @@ function init(root, api, host) {
       for (var i = 0; i < P.length; i++) {
         if (!P[i].dur) { if (i !== cur) { loadPlate(i) } toast((P.length > 1 ? 'Platte ' + (i + 1) + ': ' : '') + 'Dauer bitte als Std:Min eingeben, z. B. 05:41'); $('#f-dur').focus(); return }
       }
-      var project = { group: first ? gid(first) : undefined, name: name, client: client, link: $('#f-link').value.trim(), path: $('#f-path').value.trim(), notes: $('#f-notes').value.trim(), plates: P.map(function (pl) { var q = Object.assign({}, pl); if (q.status === 'done') q.status = !bill ? 'done' : (pl.was === 'done' && origBill) ? 'done' : 'pay'; return serPlate(q) }), bill: bill };
+      var project = { group: first ? gid(first) : undefined, name: name, client: client, link: $('#f-link').value.trim(), path: $('#f-path').value.trim(), notes: $('#f-notes').value.trim(), plates: P.map(function (pl) { var q = Object.assign({}, pl); if (q.status === 'done') q.status = !bill ? 'done' : (pl.was === 'done' && origBill) ? 'done' : 'pay'; return serPlate(q) }), bill: bill, ready: ready };
       var newBad = P.some(function (pl) { return pl.id && pl.status === 'bad' && pl.was !== 'bad' });
       call('save_project', { project: project }).then(function (ok) {
         if (!ok) return;

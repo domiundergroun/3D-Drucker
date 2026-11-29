@@ -136,6 +136,7 @@ class DruckStore:
             raise ValueError("Maximal 30 Platten pro Auftrag")
         shared = {k: raw.get(k, "") for k in ("name", "client", "link", "path", "notes")}
         shared["bill"] = raw.get("bill", True)
+        shared["ready"] = raw.get("ready", False)
         group = raw.get("group")
         existing = {o["id"]: o for o in self.orders if group is not None and group_of(o) == group}
         if group is not None and not existing:

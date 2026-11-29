@@ -286,6 +286,7 @@ def clean_order(raw: dict[str, Any], settings: dict[str, Any]) -> dict[str, Any]
         "notes": str(raw.get("notes", "")).strip()[:2000],
         "group": group,
         "bill": raw.get("bill", True) is not False,
+        "ready": raw.get("ready", False) is True,
         "dur": dur,
         "mat": mat,
         "color": color_text,

@@ -1,6 +1,6 @@
 """Konstanten für Druckaufträge."""
 DOMAIN = "druckauftraege"
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 STATIC_URL = "/druckauftraege_static"
 PANEL_FILE = "druckauftraege-panel.js"
 EVENT_UPDATED = "druckauftraege_updated"

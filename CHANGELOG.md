@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.14.0
+- Neu: Schalter „Druckbereit“ rechts neben „Pfad zur Datei“. Aktiv ist er grün mit Haken und zeigt, dass die Druckdatei fertig bearbeitet ist und sofort gedruckt werden könnte.
+- Neuer Filter „Druckbereit“ zwischen „Aktuell“ und „Alle“: zeigt jede offene Platte von druckbereiten Aufträgen. In der Liste erscheint dort ein grünes Kennzeichen „Druckbereit“.
+- Neues Feld `ready` pro Auftrag (Backup und Import enthalten es).
+
 ## 0.13.0
 - Neue Platten starten mit Dauer 00:00 und 0 g.
 - Das Feld „Druckplatte“ im Auftrag entfällt, die Reiter „Platte 1, 2 …“ übernehmen das.
